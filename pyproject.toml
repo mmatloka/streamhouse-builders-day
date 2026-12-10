@@ -1,0 +1,22 @@
+[project]
+name = "golden-hour"
+version = "0.1.0"
+description = "Live ambulance-to-ER routing for Warsaw with streaming agents, on a Confluent Cloud Streamhouse"
+requires-python = ">=3.12"
+dependencies = [
+    "confluent-kafka[avro,schemaregistry]>=2.6",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "requests>=2.32",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

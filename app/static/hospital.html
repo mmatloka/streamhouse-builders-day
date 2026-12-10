@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden Hour ER: get ready</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #F3F6F4; --panel: #FFFFFF; --ink: #14212B; --muted: #5B6B76; --line: #D5DDE0; --livery: #F2D21B; --ok: #2E9E6B;
+  --warn: #D98E04; --high: #D6332B; --over: #7A1E1E; --agent: #1F5FBF; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.4 "Barlow Semi Condensed", system-ui, sans-serif; }
+.sim { background: var(--ink); color: #fff; font-size: 13px; padding: 5px 16px; }
+.sim strong { color: var(--livery); font-weight: 600; }
+header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; align-items: end; }
+header a { color: var(--agent); font-size: 14px; }
+h1 { font: 700 34px/1.05 "Barlow Condensed", sans-serif; margin: 4px 0 0; }
+.pct { font: 700 44px/1 "Barlow Condensed", sans-serif; text-align: right; }
+.pct small { display: block; font: 500 14px/1.2 "Barlow Semi Condensed", sans-serif; color: var(--muted); }
+.beds { display: flex; flex-wrap: wrap; gap: 3px; grid-column: 1 / 3; }
+.bed { width: 12px; height: 17px; border-radius: 2px; border: 2px solid currentColor; }
+.bed.taken { background: currentColor; }
+.bed.overflow { background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px); }
+.bed.over { background: var(--over); border-color: var(--over); }
+.tags { grid-column: 1 / 3; display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.tags b { color: var(--ink); }
+.flag { color: var(--high); font-weight: 600; }
+main { padding: 14px 16px 32px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+h2 { font: 600 22px/1.1 "Barlow Condensed", sans-serif; margin: 4px 0 10px; }
+.muted { color: var(--muted); }
+.empty { color: var(--muted); }
+.sev { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 3px; color: #fff; font: 600 13px/1 "Barlow Condensed", sans-serif; vertical-align: 1px; }
+.sev1 { background: var(--high); } .sev2 { background: var(--warn); } .sev3 { background: var(--ok); } .sev4 { background: var(--muted); }
+.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+.team { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--ink); padding: 10px 12px; }
+.team.hot { border-top-color: var(--high); }
+.team.done { border-top-color: var(--ok); }
+.team h3 { font: 600 22px/1.1 "Barlow Condensed", sans-serif; margin: 0 0 2px; display: flex; justify-content: space-between; align-items: baseline; }
+.team h3 small { font: 400 13px/1 "Barlow Semi Condensed", sans-serif; color: var(--muted); }
+.item { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); cursor: pointer; }
+.item:first-of-type { border-top: 0; }
+.item input { position: absolute; opacity: 0; pointer-events: none; }
+.tick { width: 26px; height: 26px; border: 2px solid var(--muted); border-radius: 4px; display: grid; place-items: center; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.tick svg { opacity: 0; transform: scale(.6); transition: opacity 150ms ease-out, transform 200ms var(--ease-out); }
+.item input:checked + .tick { background: var(--ok); border-color: var(--ok); }
+.item input:checked + .tick svg { opacity: 1; transform: scale(1); }
+.item input:checked ~ .what { color: var(--muted); }
+.item input:focus-visible + .tick { outline: 3px solid var(--agent); outline-offset: 2px; }
+.what b { font: 600 17px/1.15 "Barlow Condensed", sans-serif; }
+.what small { display: block; font-size: 13px; color: var(--muted); }
+.when { font: 700 26px/1 "Barlow Condensed", sans-serif; text-align: right; font-variant-numeric: tabular-nums; }
+.when small { display: block; font: 400 12px/1.2 "Barlow Semi Condensed", sans-serif; color: var(--muted); }
+.when.late { color: var(--high); }
+.enter { animation: enter 220ms var(--ease-out) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .enter { animation: none; } .tick, .tick svg { transition: none; } }
+aside section { background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; margin-bottom: 12px; }
+aside h2 { font-size: 20px; }
+.alert { padding: 7px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.alert:first-of-type { border-top: 0; }
+.alert b { font: 600 16px/1.2 "Barlow Condensed", sans-serif; }
+.surge p { margin: 4px 0; font-size: 14px; }
+.surge .why { color: var(--agent); }
+a:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="sim"><strong>Simulation.</strong> A real Warsaw hospital's name and location; its capacity and every patient are synthetic.</div>
+<header>
+  <div><a href="/">Dispatch board</a><h1 id="name">Emergency department</h1></div>
+  <div class="pct" id="pct">–<small>occupied</small></div>
+  <div class="beds" id="beds"></div>
+  <div class="tags" id="tags"></div>
+</header>
+<main>
+  <div>
+    <h2 id="title">Get ready, by team</h2>
+    <div class="teams" id="teams"><p class="empty">No ambulance is on its way here yet. Patients appear as soon as the routing agent sends one, grouped by the team that has to be ready.</p></div>
+  </div>
+  <aside>
+    <section><h2>Pre-arrival alerts</h2><div id="alerts"><p class="empty">None yet.</p></div></section>
+    <section class="surge" id="surge"></section>
+    <section><h2>Arrived this run</h2><div id="arrived"><p class="empty">None yet.</p></div></section>
+  </aside>
+</main>
+<script>
+const id = location.pathname.split("/").pop();
+const num = v => v === null || v === undefined || v === "" ? null : Number(v);
+const bool = v => v === true || v === "TRUE" || v === "true";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const utc = s => new Date(String(s).replace(" ", "T") + "Z").getTime();
+const local = ms => new Date(ms).toLocaleTimeString("pl-PL", {timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit"});
+const level = pct => pct >= 100 ? "var(--over)" : pct >= 85 ? "var(--high)" : pct >= 70 ? "var(--warn)" : "var(--ok)";
+const cat = c => c === "STEMI" ? c : String(c ?? "").charAt(0) + String(c ?? "").slice(1).toLowerCase();
+const ACTIONS = {OPEN_OVERFLOW: "Open overflow beds", CALL_IN_TEAM: "Call in the on-call team", POSTPONE_ELECTIVES: "Postpone elective admissions", DIVERT_MINOR: "Divert minor cases"};
+// Teams, read from the routing agent's pre-arrival alert. Clauses saying what is NOT needed are skipped.
+const TEAMS = [[/cath|PCI/i, "Cath lab"], [/\bCT\b/, "CT"], [/trauma bay|trauma team/i, "Trauma bay"], [/resus/i, "Resus"],
+  [/blood|transfus|massive/i, "Blood bank"], [/stroke team|stroke unit|thromboly|thrombectomy/i, "Stroke team"],
+  [/ortho|fracture|splint/i, "Ortho"], [/wound|laceration|suture/i, "Minor treatment"]];
+function teamsFor(d) {
+  const text = `${d.hospital_alert} ${d.category}`.split(/[.;,—]/).filter(c => !/\b(no|not|without)\b/i.test(c)).join(" ");
+  const found = [...new Set(TEAMS.filter(([re]) => re.test(text)).map(([, t]) => t))];
+  return found.length ? found : ["ER bay"];  // nobody falls off the board
+}
+const CHECK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// Ticks are per browser, per run: kept across refreshes, never shared with the board.
+let ready = new Set(), storeKey = null, seen = new Set(), latest = null;
+function loadTicks(runId) {
+  const key = `gh-ready-${runId}-${id}`;
+  if (key === storeKey) return;
+  storeKey = key;
+  try { ready = new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { ready = new Set(); }
+}
+function saveTicks() { try { localStorage.setItem(storeKey, JSON.stringify([...ready])); } catch { /* private mode: ticks last this session */ } }
+
+function minsLeft(d, nowMs) {
+  if (d.live_eta) return num(d.live_eta.eta_min);
+  return Math.max(0, Math.ceil((utc(d.decided_at) + num(d.eta_min) * 60000 - nowMs) / 60000));
+}
+function arrivesAt(d) { return d.live_eta ? utc(d.live_eta.predicted_arrival) : utc(d.decided_at) + num(d.eta_min) * 60000; }
+
+function header(h) {
+  document.title = `${h.name}: get ready`;
+  document.getElementById("name").textContent = h.name;
+  const pct = num(h.occupancy_pct), beds = num(h.er_beds), occ = num(h.occupied), overflow = num(h.overflow_beds), base = beds - overflow;
+  document.getElementById("pct").innerHTML = `<span style="color:${level(pct)}">${pct}%</span><small>${num(h.beds_free)} of ${beds} ER beds free</small>`;
+  const slots = [];
+  for (let i = 0; i < Math.max(beds, occ); i++) slots.push(`<span class="${i >= beds ? "bed over" : i < occ ? (i >= base ? "bed taken overflow" : "bed taken") : (i >= base ? "bed overflow" : "bed")}"></span>`);
+  const el = document.getElementById("beds");
+  el.style.color = level(pct);
+  el.innerHTML = slots.join("");
+  document.getElementById("tags").innerHTML = [bool(h.trauma_center) && "Trauma center", bool(h.stroke_unit) && "Stroke unit",
+    `Cath lab <b>${num(h.cath_labs_free)}</b> free`, overflow && `<span class="flag">+${overflow} overflow beds</span>`,
+    bool(h.diverting_minor) && `<span class="flag">Diverting minor cases</span>`].filter(Boolean).map(x => `<span>${x}</span>`).join("");
+}
+
+function render() {
+  const b = latest, nowMs = b.now ? utc(b.now) : Date.now();
+  const coming = b.incoming.filter(d => d.status !== "ARRIVED"), arrived = b.incoming.filter(d => d.status === "ARRIVED");
+  const groups = {};
+  for (const d of coming) for (const t of teamsFor(d)) (groups[t] ??= []).push(d);
+  const order = Object.keys(groups).sort((x, y) => Math.min(...groups[x].map(arrivesAt)) - Math.min(...groups[y].map(arrivesAt)));
+  document.getElementById("title").textContent = coming.length ? `Get ready, by team: ${coming.length} ambulance${coming.length === 1 ? "" : "s"} coming` : "Get ready, by team";
+  const firstPaint = seen.size === 0;
+  document.getElementById("teams").innerHTML = order.length ? order.map(team => {
+    const list = groups[team].sort((x, y) => arrivesAt(x) - arrivesAt(y));
+    const done = list.filter(d => ready.has(`${team}:${d.patient_id}`)).length;
+    const hot = list.some(d => !ready.has(`${team}:${d.patient_id}`) && minsLeft(d, nowMs) <= 5);
+    return `<section class="team${hot ? " hot" : done === list.length ? " done" : ""}"><h3>${team}<small>${done} of ${list.length} ready</small></h3>
+      ${list.map(d => { const key = `${team}:${d.patient_id}`, m = minsLeft(d, nowMs), p = d.patient || {};
+        return `<label class="item" data-pid="${d.patient_id}"><input type="checkbox" data-key="${key}" ${ready.has(key) ? "checked" : ""}>
+          <span class="tick">${CHECK}</span>
+          <span class="what"><b><span class="sev sev${d.severity}">${d.severity}</span> ${d.patient_id}, ${esc(cat(d.category))}${p.age ? `, ${num(p.age)} ${esc(p.sex)}` : ""}</b><small>${esc(p.notes || d.scene)}</small></span>
+          <span class="when${m <= 5 && !ready.has(key) ? " late" : ""}">${m} min<small>${local(arrivesAt(d))}</small></span></label>`; }).join("")}</section>`;
+  }).join("") : `<p class="empty">${b.incoming.length ? "Nobody on the way right now." : "No ambulance is on its way here yet. Patients appear as soon as the routing agent sends one, grouped by the team that has to be ready."}</p>`;
+  for (const el of document.querySelectorAll("#teams .item")) {
+    if (!seen.has(el.dataset.pid) && !firstPaint) el.classList.add("enter");
+  }
+  coming.forEach(d => seen.add(d.patient_id));
+  document.getElementById("alerts").innerHTML = coming.length ? coming.map(d => `<div class="alert"><b><span class="sev sev${d.severity}">${d.severity}</span> ${d.patient_id}, ${minsLeft(d, nowMs)} min</b><div>${esc(d.hospital_alert)}</div></div>`).join("") : '<p class="empty">None right now.</p>';
+  document.getElementById("arrived").innerHTML = arrived.length ? arrived.map(d => `<div class="alert"><b><span class="sev sev${d.severity}">${d.severity}</span> ${d.patient_id}, ${esc(cat(d.category))}</b> <span class="muted">from ${esc(d.scene)}</span></div>`).join("") : '<p class="empty">None yet.</p>';
+  document.getElementById("surge").innerHTML = b.surges.length ? b.surges.map(s => `<h2>Surge plan at ${num(s.occupancy_pct)}%</h2>
+    <p><b>${String(s.actions || "").split(",").map(a => ACTIONS[a.trim()] ?? a.trim()).join(", ")}</b>${num(s.beds_added) ? ` (+${num(s.beds_added)} beds)` : ""}</p>
+    <p>${esc(s.staff_message)}</p><p class="why">${esc(s.reasoning)}</p><p class="muted" style="font-size:12px">Surge agent, ${local(utc(s.decided_at))}</p>`).join("")
+    : num(b.hospital?.occupancy_pct) >= 85
+      ? '<h2>Surge plan</h2><p class="empty">The ER is above 85%: the surge agent is working out a plan.</p>'
+      : '<h2>Surge plan</h2><p class="empty">None: the ER is below 85%.</p>';
+}
+
+document.getElementById("teams").addEventListener("change", e => {
+  const box = e.target.closest("input[data-key]");
+  if (!box) return;
+  box.checked ? ready.add(box.dataset.key) : ready.delete(box.dataset.key);
+  saveTicks();
+  render();
+});
+
+async function tick() {
+  try {
+    const r = await fetch(`/api/hospital/${id}`);
+    const b = await r.json();
+    if (!r.ok) { document.getElementById("name").textContent = b.detail; return; }
+    latest = b;
+    loadTicks(b.run_id);
+    if (b.hospital) header(b.hospital);
+    render();
+  } catch { document.getElementById("title").textContent = "The page can't reach the app server. Is it running?"; }
+}
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

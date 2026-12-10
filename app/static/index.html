@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden Hour dispatch board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root {
+  --paper: #F3F6F4; --panel: #FFFFFF; --ink: #14212B; --muted: #5B6B76; --line: #D5DDE0;
+  --livery: #F2D21B; --ok: #2E9E6B; --warn: #D98E04; --high: #D6332B; --over: #7A1E1E; --agent: #1F5FBF;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.4 "Barlow Semi Condensed", system-ui, sans-serif; }
+.sim { background: var(--ink); color: #fff; font-size: 13px; padding: 5px 16px; }
+.sim strong { color: var(--livery); font-weight: 600; }
+header { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+h1 { font: 700 30px/1 "Barlow Condensed", sans-serif; margin: 0; letter-spacing: .01em; }
+h1 span { color: var(--muted); font-weight: 500; }
+.run { color: var(--muted); font-size: 13px; }
+.calls { display: flex; align-items: flex-end; gap: 14px; }
+.calls svg { display: block; }
+.surge { font: 600 18px/1.1 "Barlow Condensed", sans-serif; padding: 6px 10px; border-radius: 4px; background: #E8EEF0; color: var(--muted); min-width: 190px; }
+.surge.on { background: var(--high); color: #fff; animation: pulse 1.6s ease-in-out 3; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(214, 51, 43, .25); } }
+@media (prefers-reduced-motion: reduce) { .surge.on { animation: none; } }
+main { display: grid; grid-template-columns: 1fr 440px; height: calc(100% - 92px); }
+#map { height: 100%; min-height: 360px; }
+.leaflet-tile-pane { filter: saturate(.35) contrast(.95); }
+aside { overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
+section { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+h2 { font: 600 20px/1.1 "Barlow Condensed", sans-serif; margin: 0 0 8px; }
+.er { display: grid; grid-template-columns: 44px 1fr auto; gap: 2px 10px; align-items: center; padding: 6px 0; }
+.er + .er { border-top: 1px dashed var(--line); }
+.code { font: 700 22px/1 "Barlow Condensed", sans-serif; grid-row: span 2; }
+.name { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pct { font: 700 22px/1 "Barlow Condensed", sans-serif; text-align: right; grid-row: span 2; min-width: 52px; }
+.beds { display: flex; flex-wrap: wrap; gap: 2px; }
+.bed { width: 9px; height: 13px; border-radius: 2px; border: 1.5px solid currentColor; }
+.bed.taken { background: currentColor; }
+.bed.overflow { background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px); }
+.bed.over { background: var(--over); border-color: var(--over); }
+.tags { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.tags b { font-weight: 600; color: var(--ink); }
+.tags .flag { color: var(--high); font-weight: 600; }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li { padding: 8px 0; border-top: 1px solid var(--line); }
+.feed li:first-child { border-top: 0; }
+.feed .what { font: 600 18px/1.15 "Barlow Condensed", sans-serif; }
+.feed .why { color: var(--agent); font-size: 14px; margin-top: 2px; }
+.feed .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.feed .surgeitem .what { color: var(--high); }
+.feed li.vs { padding: 10px 0; }
+.vs-who { display: flex; gap: 6px; align-items: center; font: 600 17px/1.2 "Barlow Condensed", sans-serif; }
+.vs-who .scene { color: var(--muted); font: 400 13px/1.2 "Barlow Semi Condensed", sans-serif; margin-left: auto; text-align: right; }
+.vs-grid { display: grid; grid-template-columns: 1fr 56px 1fr; align-items: stretch; margin-top: 7px; }
+.vs-col { border-radius: 4px; padding: 7px 9px; text-decoration: none; color: inherit; display: block; min-width: 0; }
+.vs-col small { display: block; font-size: 12px; color: var(--muted); }
+.vs-col b { font: 700 24px/1 "Barlow Condensed", sans-serif; }
+.vs-col .eta { font: 600 18px/1 "Barlow Condensed", sans-serif; margin-left: 4px; }
+.vs-col .hname { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-col.chosen { background: #E6F2EC; box-shadow: inset 3px 0 0 var(--ok); }
+.vs-col.skipped { background: #EEF2F3; }
+.vs-col.skipped b, .vs-col.skipped .eta { color: var(--muted); }
+.vs-factor { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--high); }
+.vs-col.chosen .vs-factor { color: var(--ok); }
+.vs-factorline { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.vs-factorline b { color: var(--ink); font-weight: 600; }
+.vs-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; font: 600 16px/1 "Barlow Condensed", sans-serif; color: var(--high); }
+.vs-mid span { font: 400 11px/1.2 "Barlow Semi Condensed", sans-serif; color: var(--muted); margin-top: 2px; }
+.vs-single { margin-top: 7px; }
+.vs-foot { display: flex; gap: 10px; align-items: baseline; margin-top: 7px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.vs-foot .links { margin-left: auto; }
+.vs-toggle { all: unset; cursor: pointer; color: var(--agent); font-weight: 600; }
+.vs-toggle:focus-visible, .tr-tool:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+@media (hover: hover) { a.vs-col:hover { filter: brightness(0.97); } }
+.tr-steps { list-style: none; margin: 8px 0 0; padding: 0 0 0 4px; }
+.tr-steps li { position: relative; padding: 0 0 7px 22px; font-size: 14px; border: 0; }
+.tr-steps li::before { content: ""; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.tr-steps li:not(:last-child)::after { content: ""; position: absolute; left: 7.5px; top: 16px; bottom: 0; width: 1px; background: var(--line); }
+.tr-steps li.tool::before { background: var(--agent); }
+.tr-steps li.done::before { background: var(--ok); width: 10px; height: 10px; left: 3px; top: 5px; }
+.tr-steps time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.tr-steps .reason { color: var(--agent); }
+.tr-tool { all: unset; cursor: pointer; color: var(--agent); font-weight: 600; border-bottom: 1px dashed currentColor; }
+.tr-query { margin: 5px 0 2px; padding: 7px 9px; background: #0F1A22; color: #D8E3EA; border-radius: 4px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.enter { animation: enter 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(-8px); } }
+.reveal { animation: reveal 150ms ease-out both; }
+@keyframes reveal { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .enter { animation-name: reveal; } .feed > li { transition: none !important; } }
+.sev { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 3px; color: #fff; text-align: center; font-size: 15px; margin-right: 4px; }
+.sev1 { background: var(--high); } .sev2 { background: var(--warn); } .sev3 { background: var(--ok); } .sev4 { background: var(--muted); }
+.patients a { color: var(--agent); }
+.patients li { padding: 3px 0; }
+.empty { color: var(--muted); }
+.amb { width: 14px; height: 14px; border-radius: 3px; background: var(--livery); border: 2px solid var(--ink); }
+.amb.waiting { background: #fff; border-color: var(--high); }
+.amb.arrived { opacity: .45; }
+.hosp { font: 700 14px/1 "Barlow Condensed", sans-serif; color: #fff; padding: 3px 5px; border-radius: 3px; white-space: nowrap; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(20, 33, 43, .35); }
+.leaflet-tooltip, .leaflet-popup-content { font-family: "Barlow Semi Condensed", sans-serif; font-size: 14px; }
+.leaflet-popup-content { margin: 10px 12px; min-width: 220px; }
+.pop h3 { font: 700 19px/1.1 "Barlow Condensed", sans-serif; margin: 0 0 4px; }
+.pop p { margin: 2px 0; }
+.pop .muted { color: var(--muted); }
+.pop a { color: var(--agent); font-weight: 600; }
+.car { width: 10px; height: 10px; border-radius: 50%; background: #8A99A3; border: 2px solid #fff; box-shadow: 0 0 0 1px #8A99A3; }
+.car.alerted { background: #F08A00; box-shadow: 0 0 0 1px #F08A00, 0 0 0 6px rgba(240, 138, 0, .3); }
+.legend { background: var(--panel); padding: 6px 9px; border-radius: 4px; box-shadow: 0 1px 4px rgba(20, 33, 43, .3); font-size: 13px; line-height: 1.6; }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.er a.code { color: var(--ink); text-decoration: none; }
+.er a.code:hover { color: var(--agent); }
+.makeway li { padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.makeway li:first-child { border-top: 0; }
+.makeway b { font-weight: 600; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .calls { gap: 10px; }
+  .calls svg { flex: none; width: 120px; }
+  .surge { min-width: 0; flex: 1; font-size: 16px; }
+  .legend { font-size: 11px; line-height: 1.45; padding: 4px 7px; }
+  .legend .muted { display: none; }
+}
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; height: auto; }
+  #map { height: 55vh; }
+  header { grid-template-columns: 1fr; gap: 8px; }
+}
+</style>
+</head>
+<body>
+<div class="sim"><strong>Simulation.</strong> Real Warsaw hospital names, locations and roads; capacity, patients, calls and incidents are synthetic.</div>
+<header>
+  <h1>Golden Hour <span>Warsaw</span></h1>
+  <div class="run" id="run">Waiting for the generator</div>
+  <div class="calls"><svg id="spark" width="180" height="40" aria-label="112 calls per 30 seconds"></svg><div class="surge" id="surge">112 calls: normal</div></div>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <section><h2>Emergency departments</h2><div id="ers"><p class="empty">No hospital data yet.</p></div></section>
+    <section><h2>Drivers making way</h2><ul class="feed makeway" id="makeway"><li class="empty">Cars on an ambulance's road get an alert when it is up to 600 m behind them.</li></ul></section>
+    <section><h2>Agent decisions</h2><ul class="feed" id="feed"><li class="empty">The routing agent decides when a crew loads a patient.</li></ul></section>
+    <section class="patients"><h2>Follow a patient</h2><ul class="feed" id="patients"></ul></section>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const num = v => v === null || v === undefined || v === "" ? null : Number(v);
+const bool = v => v === true || v === "TRUE" || v === "true";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const local = ts => ts ? new Date(String(ts).replace(" ", "T") + "Z").toLocaleTimeString("pl-PL", {timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit"}) : "";
+const ACTIONS = {OPEN_OVERFLOW: "opens overflow beds", CALL_IN_TEAM: "calls in the on-call team", POSTPONE_ELECTIVES: "postpones elective admissions", DIVERT_MINOR: "diverts minor cases"};
+const actions = s => String(s ?? "").split(",").map(a => ACTIONS[a.trim()] ?? a.trim().toLowerCase()).filter(Boolean).join(", ");
+const level = pct => pct >= 100 ? "var(--over)" : pct >= 85 ? "var(--high)" : pct >= 70 ? "var(--warn)" : "var(--ok)";
+
+const map = L.map("map", {zoomControl: true}).setView([52.215, 21.02], 12);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19,
+}).addTo(map);
+
+const hospitalMarkers = {}, ambulanceMarkers = {}, driverMarkers = {}, routeLines = {}, routeCache = {};
+let byPatient = {};
+let names = {}, sceneMarker = null, scenes = {};
+
+const legend = L.control({position: "bottomleft"});
+legend.onAdd = () => Object.assign(L.DomUtil.create("div", "legend"), {innerHTML:
+  '<div><i class="amb" style="display:inline-block"></i>Ambulance on a call</div>' +
+  '<div><i class="amb waiting" style="display:inline-block"></i>Waiting for a destination</div>' +
+  '<div><i class="car" style="display:inline-block"></i>Connected car</div>' +
+  '<div><i class="car alerted" style="display:inline-block"></i>Car asked to make way</div>' +
+  '<div class="muted" style="color:var(--muted)">Click anything for details</div>'});
+legend.addTo(map);
+
+fetch("/api/static").then(r => r.json()).then(s => {
+  scenes = s.scenes;
+  for (const h of s.hospitals) {
+    names[h.hospital_id] = h.name;
+    hospitalMarkers[h.hospital_id] = L.marker([h.lat, h.lon], {icon: hospIcon(h.hospital_id, null), zIndexOffset: 500})
+      .bindTooltip(h.name).bindPopup(`<div class="pop"><h3>${esc(h.name)}</h3><p><a href="/hospital/${h.hospital_id}">Incoming patients</a></p></div>`)
+      .addTo(map);
+  }
+  document.getElementById("patients").innerHTML = s.patients.map(p =>
+    `<li><a href="/family/${p.patient_id}">${p.patient_id}</a> <span class="sev sev${p.severity}">${p.severity}</span>${esc(p.story)}</li>`).join("");
+});
+
+function hospIcon(id, pct) {
+  const bg = pct === null ? "var(--ink)" : level(pct);
+  const label = pct === null ? id : `${id} ${pct}%`;
+  return L.divIcon({className: "", html: `<div class="hosp" style="background:${bg}">${label}</div>`, iconSize: null, iconAnchor: [24, 10]});
+}
+
+function drawSpark(calls) {
+  const svg = document.getElementById("spark"), w = 180, h = 40;
+  if (!calls.length) { svg.innerHTML = ""; return; }
+  const last = calls.slice(-24), max = Math.max(...last.map(c => Math.max(num(c.calls), num(c.expected_max) || 0)), 4);
+  const bw = w / 24;
+  svg.innerHTML = last.map((c, i) => {
+    const v = num(c.calls), bh = Math.max(2, v / max * (h - 4));
+    return `<rect x="${i * bw + 1}" y="${h - bh}" width="${bw - 2}" height="${bh}" rx="1" fill="${bool(c.is_surge) ? "#D6332B" : "#5B6B76"}"><title>${local(c.window_end)}: ${v} calls</title></rect>`;
+  }).join("") + last.map((c, i) => num(c.expected_max) === null ? "" :
+    `<line x1="${i * bw}" x2="${(i + 1) * bw}" y1="${h - num(c.expected_max) / max * (h - 4)}" y2="${h - num(c.expected_max) / max * (h - 4)}" stroke="#1F5FBF" stroke-width="1.5"/>`).join("");
+  const surgeNow = last.slice(-4).find(c => bool(c.is_surge));
+  const el = document.getElementById("surge");
+  const latest = last[last.length - 1];
+  if (surgeNow) {
+    el.className = "surge on";
+    el.textContent = `Call surge: ${num(surgeNow.calls)} calls in 30 s, normal is up to ${Math.round(num(surgeNow.expected_max))}`;
+  } else {
+    el.className = "surge";
+    el.textContent = `112 calls: ${num(latest.calls)} in the last 30 s`;
+  }
+}
+
+function drawErs(hospitals) {
+  if (!hospitals.length) return;
+  document.getElementById("ers").innerHTML = hospitals.map(h => {
+    const beds = num(h.er_beds), occ = num(h.occupied), overflow = num(h.overflow_beds), pct = num(h.occupancy_pct);
+    const base = beds - overflow, slots = [];
+    for (let i = 0; i < Math.max(beds, occ); i++) {
+      const cls = i >= beds ? "bed over" : i < occ ? (i >= base ? "bed taken overflow" : "bed taken") : (i >= base ? "bed overflow" : "bed");
+      slots.push(`<span class="${cls}"></span>`);
+    }
+    const tags = [
+      bool(h.trauma_center) ? "<span>Trauma</span>" : "", bool(h.stroke_unit) ? "<span>Stroke</span>" : "",
+      `<span>Cath lab <b>${num(h.cath_labs_free)}</b> free</span>`, `<span><b>${num(h.beds_free)}</b> beds free</span>`,
+      overflow ? `<span class="flag">+${overflow} overflow</span>` : "", bool(h.diverting_minor) ? `<span class="flag">Diverting minor cases</span>` : "",
+    ].join("");
+    const marker = hospitalMarkers[h.hospital_id];
+    if (marker) {
+      marker.setIcon(hospIcon(h.hospital_id, pct));
+      const inbound = Object.values(byPatient).filter(d => d.hospital_id === h.hospital_id && d.live_eta).length;
+      marker.setPopupContent(`<div class="pop"><h3>${esc(h.name)}</h3>
+        <p><b>${pct}%</b> occupied, <b>${num(h.beds_free)}</b> of ${beds} ER beds free${overflow ? ` (incl. ${overflow} overflow)` : ""}</p>
+        <p>${[bool(h.trauma_center) && "Trauma center", bool(h.stroke_unit) && "Stroke unit", `${num(h.cath_labs_free)} cath lab free`].filter(Boolean).join(", ")}</p>
+        ${bool(h.diverting_minor) ? '<p style="color:var(--high);font-weight:600">Diverting minor cases</p>' : ""}
+        <p>${inbound} ambulance${inbound === 1 ? "" : "s"} on the way</p>
+        <p><a href="/hospital/${h.hospital_id}">Incoming patients</a></p></div>`);
+    }
+    return `<div class="er" style="color:${level(pct)}"><a class="code" href="/hospital/${h.hospital_id}" title="Incoming patients">${h.hospital_id}</a>
+      <div class="name">${esc(h.name)}</div><div class="pct">${pct}%</div>
+      <div class="beds" title="${occ} of ${beds} beds taken">${slots.join("")}</div><div class="tags">${tags}</div></div>`;
+  }).join("");
+}
+
+const cat = c => c === "STEMI" ? c : String(c ?? "").charAt(0) + String(c ?? "").slice(1).toLowerCase();
+const secs = (a, b) => Math.round((new Date(String(b).replace(" ", "T") + "Z") - new Date(String(a).replace(" ", "T") + "Z")) / 1000);
+const clock = ts => ts ? new Date(String(ts).replace(" ", "T") + "Z").toLocaleTimeString("pl-PL", {timeZone: "Europe/Warsaw"}) : "";
+const openPanels = new Set();  // "P-1006:why", "P-1006:query": disclosures stay open across the 3 s refresh
+const seen = new Set();        // feed items already shown, so only new ones animate in
+
+function decisionCard(d) {
+  const n = d.nearest, eta = num(d.eta_min), skipped = n && n.hospital_id !== d.hospital_id;
+  const factor = esc(d.deciding_factor || "");
+  const live = d.live_eta ? `, ${num(d.live_eta.eta_min)} min away now` : "";
+  const chosen = `<a class="vs-col chosen" href="/hospital/${d.hospital_id}"><small>${skipped ? "Sent to" : "Sent to the nearest ER"}</small>
+    <b>${d.hospital_id}</b><span class="eta">${eta ?? "?"} min</span><span class="hname">${esc(names[d.hospital_id] || "")}</span>
+    ${!skipped && factor ? `<span class="vs-factor">${factor}</span>` : ""}</a>`;
+  const body = skipped ? `<div class="vs-grid">${chosen}<div class="vs-mid">+${Math.max(0, eta - n.eta_min)} min<span>detour</span></div>
+      <a class="vs-col skipped" href="/hospital/${n.hospital_id}"><small>Nearest, skipped</small><b>${n.hospital_id}</b><span class="eta">${n.eta_min} min</span>
+      <span class="hname">${esc(names[n.hospital_id] || n.name)}</span></a></div>
+      ${factor ? `<div class="vs-factorline">Deciding factor: <b>${factor}</b></div>` : ""}`
+    : `<div class="vs-single">${chosen}</div>`;
+  const why = openPanels.has(`${d.patient_id}:why`), q = openPanels.has(`${d.patient_id}:query`);
+  const trace = `<ol class="tr-steps" ${why ? "" : "hidden"}>
+      <li><time>${clock(d.loaded_at)}</time>Crew loaded a ${num(d.age) ?? ""} ${esc(d.sex || "")} in ${esc(d.scene)}${d.notes ? `: ${esc(d.notes)}` : ""}</li>
+      <li class="tool">${d.tool_query ? `<button class="tr-tool" data-panel="${d.patient_id}:query" aria-expanded="${q}">Queried live ER capacity</button> through the MCP tool
+        <pre class="tr-query" ${q ? "" : "hidden"}>${esc(d.tool_query)}</pre>` : "Queried live ER capacity through the MCP tool"}</li>
+      <li class="done"><time>${clock(d.decided_at)}</time><b>${d.hospital_id}</b> ${esc(names[d.hospital_id] || "")}. <span class="reason">${esc(d.reason)}</span></li>
+    </ol>`;
+  return `<li class="vs" data-key="d:${d.patient_id}"><div class="vs-who"><span class="sev sev${d.severity}">${d.severity}</span>${d.patient_id} ${esc(cat(d.category))}${d.age ? `, ${num(d.age)} ${esc(d.sex)}` : ""}<span class="scene">${esc(d.scene)}</span></div>
+    ${body}
+    <div class="vs-foot"><button class="vs-toggle" data-panel="${d.patient_id}:why" aria-expanded="${why}">Agent's reasoning</button>
+      <span>${local(d.decided_at)}, decided in ${secs(d.loaded_at, d.decided_at)} s${live}</span>
+      <span class="links"><a href="/family/${d.patient_id}">Family view</a></span></div>
+    ${trace}</li>`;
+}
+
+function drawFeed(decisions, surges) {
+  const items = [
+    ...decisions.map(d => ({at: d.decided_at, key: `d:${d.patient_id}`, html: decisionCard(d)})),
+    ...surges.map(s => ({at: s.decided_at, key: `s:${s.hospital_id}:${s.level}`, html: `<li class="surgeitem" data-key="s:${s.hospital_id}:${s.level}"><div class="what">${s.hospital_id} at ${num(s.occupancy_pct)}% ${esc(actions(s.actions))}${num(s.beds_added) ? ` (+${num(s.beds_added)} beds)` : ""}</div>
+      <div class="why">${esc(s.reasoning)}</div><div class="meta">Surge agent, ${local(s.decided_at)}. Staff: ${esc(s.staff_message)}</div></li>`})),
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  if (!items.length) return;
+  const feed = document.getElementById("feed");
+  const firstPaint = seen.size === 0;
+  const before = new Map([...feed.querySelectorAll(":scope > li[data-key]")].map(el => [el.dataset.key, el.getBoundingClientRect().top]));
+  feed.innerHTML = items.map(i => i.html).join("");
+  for (const el of feed.querySelectorAll(":scope > li[data-key]")) {
+    const key = el.dataset.key;
+    if (!seen.has(key)) {
+      seen.add(key);
+      if (!firstPaint) el.classList.add("enter");
+      continue;
+    }
+    const dy = (before.get(key) ?? el.getBoundingClientRect().top) - el.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) continue;
+    el.style.transform = `translateY(${dy}px)`;  // FLIP: start where it was, slide to where it is
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.transition = "transform 220ms cubic-bezier(0.23, 1, 0.32, 1)";
+      el.style.transform = "";
+    }));
+  }
+}
+
+document.getElementById("feed").addEventListener("click", e => {
+  const btn = e.target.closest("[data-panel]");
+  if (!btn) return;
+  const key = btn.dataset.panel, open = !openPanels.has(key);
+  open ? openPanels.add(key) : openPanels.delete(key);
+  btn.setAttribute("aria-expanded", String(open));
+  const panel = key.endsWith(":why") ? btn.closest("li.vs").querySelector(".tr-steps") : btn.parentElement.querySelector(".tr-query");
+  panel.hidden = !open;
+  panel.classList.toggle("reveal", open);
+});
+
+async function drawRoute(a) {
+  const key = `${a.patient_id}/${a.hospital_id}`;
+  if (routeLines[a.ambulance_id]?.key === key) return;
+  routeLines[a.ambulance_id]?.line.remove();
+  routeCache[key] ??= fetch(`/api/route/${key}`).then(r => r.json());
+  const {path} = await routeCache[key];
+  routeLines[a.ambulance_id] = {key, line: L.polyline(path, {color: "#1F5FBF", weight: 3, opacity: .6, dashArray: "6 6"}).addTo(map)};
+}
+
+const STATUS = {TO_SCENE: "driving to the scene", AT_SCENE: "treating at the scene", AWAITING_DESTINATION: "waiting for a destination",
+  TO_HOSPITAL: "driving to hospital", ARRIVED: "arrived"};
+
+function ambulancePopup(a) {
+  const d = byPatient[a.patient_id];
+  const head = d ? `<p><span class="sev sev${d.severity}">${d.severity}</span>${esc(d.category)}, ${esc(d.scene)}</p>` : "";
+  const dest = a.hospital_id ? `<p>To <b>${esc(names[a.hospital_id] || a.hospital_id)}</b>${d?.live_eta ? `, ${num(d.live_eta.eta_min)} min, ${num(d.live_eta.km_left)} km left` : ""}</p>` : "";
+  return `<div class="pop"><h3>${a.ambulance_id} with ${a.patient_id}</h3>${head}<p class="muted">${STATUS[a.status] ?? a.status}</p>${dest}
+    ${d ? `<p class="muted">${esc(d.reason)}</p>` : ""}
+    <p><a href="/family/${a.patient_id}">Family view</a>${a.hospital_id ? ` &nbsp; <a href="/hospital/${a.hospital_id}">Receiving ER</a>` : ""}</p></div>`;
+}
+
+function drawDrivers(drivers, alerts) {
+  const alerted = Object.fromEntries(alerts.map(a => [a.driver_id, a]));
+  const live = new Set();
+  for (const d of drivers) {
+    live.add(d.driver_id);
+    const al = alerted[d.driver_id];
+    const icon = L.divIcon({className: "", html: `<div class="car${al ? " alerted" : ""}"></div>`, iconSize: [10, 10]});
+    const popup = `<div class="pop"><h3>Car ${d.driver_id}</h3><p class="muted">${Math.round(num(d.speed_kph))} km/h</p>
+      ${al ? `<p style="color:#B86500;font-weight:600">${esc(al.message)}</p><p class="muted">Ambulance ${al.ambulance_id} with ${al.patient_id}, ${num(al.distance_m)} m behind</p>` : "<p>No ambulance behind this car.</p>"}
+      <p><a href="/driver/${d.driver_id}">Driver's phone</a></p></div>`;
+    const m = driverMarkers[d.driver_id];
+    if (m) m.setLatLng([num(d.lat), num(d.lon)]).setIcon(icon).setPopupContent(popup);
+    else driverMarkers[d.driver_id] = L.marker([num(d.lat), num(d.lon)], {icon, zIndexOffset: 800}).bindPopup(popup).addTo(map);
+  }
+  for (const id of Object.keys(driverMarkers)) if (!live.has(id)) { driverMarkers[id].remove(); delete driverMarkers[id]; }
+  document.getElementById("makeway").innerHTML = alerts.length ? alerts
+    .sort((a, b) => num(a.distance_m) - num(b.distance_m))
+    .map(a => `<li><a href="/driver/${a.driver_id}">${a.driver_id}</a>: <b>${a.ambulance_id}</b> ${num(a.distance_m)} m behind, ${num(a.distance_m) < 150 ? "moving aside now" : "forming the corridor"}</li>`).join("")
+    : '<li class="empty">No car has an ambulance behind it right now.</li>';
+}
+
+function drawAmbulances(ambulances) {
+  const live = new Set();
+  for (const a of ambulances) {
+    live.add(a.ambulance_id);
+    const cls = a.status === "AWAITING_DESTINATION" ? "amb waiting" : a.status === "ARRIVED" ? "amb arrived" : "amb";
+    const icon = L.divIcon({className: "", html: `<div class="${cls}"></div>`, iconSize: [14, 14]});
+    const label = `${a.ambulance_id} ${a.patient_id}: ${STATUS[a.status] ?? a.status}${a.hospital_id ? ` to ${a.hospital_id}` : ""}`;
+    const popup = ambulancePopup(a);
+    const m = ambulanceMarkers[a.ambulance_id];
+    if (m) { m.setLatLng([num(a.lat), num(a.lon)]).setIcon(icon).setTooltipContent(label).setPopupContent(popup); }
+    else { ambulanceMarkers[a.ambulance_id] = L.marker([num(a.lat), num(a.lon)], {icon, zIndexOffset: 1000}).bindTooltip(label).bindPopup(popup).addTo(map); }
+    if (a.status === "TO_HOSPITAL" && a.hospital_id) drawRoute(a);
+    else if (routeLines[a.ambulance_id]) { routeLines[a.ambulance_id].line.remove(); delete routeLines[a.ambulance_id]; }
+  }
+  for (const id of Object.keys(ambulanceMarkers)) if (!live.has(id)) {
+    ambulanceMarkers[id].remove(); delete ambulanceMarkers[id];
+    routeLines[id]?.line.remove(); delete routeLines[id];
+  }
+}
+
+function drawScene(calls, ambulances) {
+  const pileup = ambulances.some(a => /^A11/.test(a.ambulance_id)) || calls.slice(-4).some(c => bool(c.is_surge));
+  if (pileup && !sceneMarker && scenes.s2) {
+    sceneMarker = L.circleMarker([scenes.s2.lat, scenes.s2.lon], {radius: 18, color: "#D6332B", weight: 3, fillOpacity: .15})
+      .bindTooltip(`Pile-up: ${scenes.s2.label}`, {permanent: true, direction: "right"}).addTo(map);
+  } else if (!pileup && sceneMarker) { sceneMarker.remove(); sceneMarker = null; }
+}
+
+async function tick() {
+  try {
+    const r = await fetch("/api/board");
+    const b = await r.json();
+    if (!r.ok) { document.getElementById("run").textContent = b.detail; return; }
+    if (!b.run_id) return;
+    byPatient = Object.fromEntries(b.decisions.map(d => [d.patient_id, d]));
+    document.getElementById("run").textContent = `Run ${b.run_id}, last GPS ${local(b.now)}, ${b.ambulances.length} ambulances out, ${b.decisions.length} patients routed, ${(b.alerts || []).length} drivers making way`;
+    drawSpark(b.calls); drawErs(b.hospitals); drawFeed(b.decisions, b.surges); drawAmbulances(b.ambulances);
+    drawDrivers(b.drivers || [], b.alerts || []); drawScene(b.calls, b.ambulances);
+  } catch (e) { document.getElementById("run").textContent = "The board can't reach the app server. Is it running?"; }
+}
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

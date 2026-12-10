@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden Hour family updates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #EEF2F3; --panel: #FFFFFF; --ink: #14212B; --muted: #5B6B76; --line: #D5DDE0; --livery: #F2D21B; --ok: #2E9E6B;
+  --agent: #1F5FBF; --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.45 "Barlow Semi Condensed", system-ui, sans-serif; }
+.sim { background: var(--ink); color: #fff; font-size: 13px; padding: 5px 16px; }
+.sim strong { color: var(--livery); font-weight: 600; }
+.head { background: var(--panel); padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+.head b { font: 700 21px/1.1 "Barlow Condensed", sans-serif; display: block; }
+.head span { font-size: 13px; color: var(--muted); }
+.list { max-width: 560px; margin: 0 auto; padding: 12px 14px 24px; display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 88%; background: var(--panel); border-radius: 4px 14px 14px 14px; padding: 9px 12px; box-shadow: 0 1px 2px rgba(20,33,43,.08); }
+.msg time { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.msg.key { border-left: 4px solid var(--ok); }
+.msg.live { border-left: 4px solid var(--livery); }
+.msg.live .big { font: 700 34px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.typing { align-self: flex-start; display: flex; gap: 4px; padding: 10px 12px; background: var(--panel); border-radius: 4px 14px 14px 14px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 50% { opacity: .25; } }
+.enter { animation: enter 220ms var(--ease-out) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .enter, .typing i { animation: none; } }
+.foot { max-width: 560px; margin: 0 auto; padding: 0 16px 24px; font-size: 14px; }
+.foot a { color: var(--agent); }
+a:focus-visible { outline: 3px solid var(--agent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="sim"><strong>Simulation.</strong> Real Warsaw hospitals and roads; the patient, the incident and ER capacity are synthetic.</div>
+<div class="head"><b id="who">Updates</b><span>From Warsaw emergency medical services (simulation)</span></div>
+<div class="list" id="list" aria-live="polite"><div class="typing" aria-label="Waiting for the first update"><i></i><i></i><i></i></div></div>
+<p class="foot"><a href="/">Dispatch board</a></p>
+<script>
+const id = location.pathname.split("/").pop();
+const num = v => v === null || v === undefined || v === "" ? null : Number(v);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const local = ts => ts ? new Date(String(ts).replace(" ", "T") + "Z").toLocaleTimeString("pl-PL", {timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit"}) : "";
+const shown = new Set();
+
+// Every message comes from a real event: the ambulance's status, the routing agent's decision and its family
+// message, the ambulance's GPS. The first name is used instead of a pronoun.
+function messages(f) {
+  const first = f.patient_name.split(" ")[0], d = f.decision, p = f.position, out = [];
+  const status = p?.status;
+  if (!d) {
+    if (status === "TO_SCENE") out.push({key: "dispatched", at: p.event_time, html: `An ambulance is on its way to ${esc(first)} in ${esc(f.scene)}.`});
+    if (status === "AT_SCENE" || status === "AWAITING_DESTINATION") out.push({key: "scene", at: p.event_time, html: `The ambulance crew is with ${esc(first)} in ${esc(f.scene)}.`});
+    return {msgs: out, typing: status === "AWAITING_DESTINATION"};
+  }
+  const hospital = f.hospital?.name || d.hospital_id;
+  out.push({key: "scene", at: d.loaded_at, html: `The ambulance crew has treated ${esc(first)} in ${esc(f.scene)} and is on the way to hospital.`});
+  out.push({key: "chosen", cls: "key", at: d.decided_at, html: `${esc(first)} is going to <b>${esc(hospital)}</b>, about ${num(d.eta_min)} minutes away.`});
+  if (d.family_message) out.push({key: "family", at: d.decided_at, html: esc(d.family_message)});
+  if (status === "ARRIVED") out.push({key: "arrived", cls: "key", at: p?.event_time, html: `${esc(first)} has arrived at ${esc(hospital)}. Please go to the Emergency Department (SOR) entrance and give ${esc(first)}'s name at reception.`});
+  return {msgs: out, live: status === "TO_HOSPITAL" ? (f.eta ? num(f.eta.eta_min) : num(d.eta_min)) : null, arriveAt: f.eta?.predicted_arrival};
+}
+
+async function tick() {
+  const r = await fetch(`/api/family/${id}`);
+  const f = await r.json();
+  if (!r.ok) { document.getElementById("who").textContent = f.detail; return; }
+  document.getElementById("who").textContent = `Updates about ${f.patient_name}`;
+  document.title = `Updates about ${f.patient_name}`;
+  const {msgs, live, typing, arriveAt} = messages(f);
+  const firstPaint = shown.size === 0;
+  const html = msgs.map(m => `<div class="msg ${m.cls || ""}" data-key="${m.key}"><time>${m.at ? local(m.at) : "now"}</time>${m.html}</div>`).join("")
+    + (live !== null && live !== undefined ? `<div class="msg live" data-key="live"><time>now</time><span class="big">${live}</span> min away${arriveAt ? `, arriving about ${local(arriveAt)}` : ""}</div>` : "")
+    + (typing ? '<div class="typing" aria-label="The crew is choosing the hospital"><i></i><i></i><i></i></div>' : "");
+  const list = document.getElementById("list");
+  list.innerHTML = html || '<div class="typing" aria-label="Waiting for the first update"><i></i><i></i><i></i></div>';
+  for (const el of list.querySelectorAll(".msg[data-key]")) {
+    if (!shown.has(el.dataset.key) && !firstPaint && el.dataset.key !== "live") el.classList.add("enter");
+    shown.add(el.dataset.key);
+  }
+}
+tick(); setInterval(tick, 4000);
+</script>
+</body>
+</html>

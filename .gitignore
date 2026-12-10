@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+card.env
+*.log
+.deploy.env
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfvars
